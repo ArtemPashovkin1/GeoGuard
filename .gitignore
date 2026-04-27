@@ -1,0 +1,10 @@
+bin/
+obj/
+*.user
+*.suo
+*.xnb
+.vs/
+.vscode/settings.json
+*.dll
+*.pdb
+Thumbs.db
