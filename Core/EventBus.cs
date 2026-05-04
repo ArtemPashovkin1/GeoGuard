@@ -4,15 +4,15 @@ using System.Collections.Generic;
 namespace GeoGuard.Core
 {
     /// <summary>
-    /// Система событий (Event Bus) для связи между компонентами игры.
-    /// Позволяет отправлять и получать события без прямых ссылок между классами.
+    /// Система событий (Event Bus).
+    /// Используется для связи между объектами без жестких ссылок.
+    /// Например, когда враг умирает, он отправляет событие, а Экономика его ловит и начисляет золото.
     /// </summary>
     public class EventBus
     {
-        // Хранит списки подписчиков для каждого типа события
         private readonly Dictionary<Type, List<Action<object>>> _listeners = new();
 
-        // Подписка на событие типа T
+        // Подписка на событие определенного типа
         public void Subscribe<T>(Action<T> listener)
         {
             var type = typeof(T);
@@ -20,7 +20,7 @@ namespace GeoGuard.Core
             _listeners[type].Add(data => listener((T)data));
         }
 
-        // Публикация события
+        // Публикация (отправка) события всем подписчикам
         public void Publish<T>(T data)
         {
             if (_listeners.TryGetValue(typeof(T), out var listeners))

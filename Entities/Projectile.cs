@@ -4,11 +4,13 @@ using System.Collections.Generic;
 
 namespace GeoGuard.Entities
 {
-    // Типы снарядов: обычный, отскок, цепная молния, яд
+    // Типы снарядов: Обычный, Отскок, Цепная молния, Яд
     public enum ProjectileType { Normal, Bounce, ChainLightning, Poison }
 
     /// <summary>
-    /// Снаряд башни. Летит к цели, может отскакивать или накладывать эффекты.
+    /// Класс Снаряда.
+    /// Летит к цели, наносит урон и может накладывать эффекты.
+    /// Поддерживает отскок от врагов (Bounce/ChainLightning).
     /// </summary>
     public class Projectile
     {
@@ -36,7 +38,7 @@ namespace GeoGuard.Entities
             _pixel = new Texture2D(gd, 1, 1); _pixel.SetData(new[] { Color.White });
         }
 
-        // Обновление полёта снаряда
+        // Логика полета и попадания
         public void Update(GameTime gameTime, List<Enemy> allEnemies)
         {
             // Если цель умерла, ищем новую (для отскакивающих снарядов)
@@ -63,11 +65,9 @@ namespace GeoGuard.Entities
                 else { Position = new Vector2(-1000, -1000); return; }
             }
 
-            // Движение к цели
             var direction = _target.Position - Position;
-            if (direction.Length() < 10f)
+            if (direction.Length() < 10f) // Попадание
             {
-                // Попадание: наносим урон и применяем эффект
                 _target.TakeDamage(Damage);
                 if (!string.IsNullOrEmpty(EffectType))
                 {
@@ -82,7 +82,6 @@ namespace GeoGuard.Entities
 
         public bool IsOffScreen() => Position.X < -50 || Position.X > 1330 || Position.Y < -50 || Position.Y > 770;
 
-        // Отрисовка снаряда
         public void Draw(SpriteBatch sb)
         {
             if (!IsOffScreen())

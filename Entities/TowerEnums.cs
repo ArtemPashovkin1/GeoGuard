@@ -1,5 +1,5 @@
 namespace GeoGuard.Entities
 {
-    // Типы башен
-    public enum TowerType { Cannon, Sniper, Summoner, Mage }
+    // Перечисление доступных типов башен
+    public enum TowerType { Cannon, Sniper, Mage }
 }

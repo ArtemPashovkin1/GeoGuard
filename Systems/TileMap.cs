@@ -4,7 +4,8 @@ using Microsoft.Xna.Framework.Graphics;
 namespace GeoGuard.Systems
 {
     /// <summary>
-    /// Сетка карты. Отрисовывает фон и помогает позиционировать объекты.
+    /// Сетка карты.
+    /// Отрисовывает фоновую сетку и помогает конвертировать координаты мыши в ячейки.
     /// </summary>
     public class TileMap
     {
@@ -20,7 +21,6 @@ namespace GeoGuard.Systems
             _pixel.SetData(new[] { Color.White });
         }
 
-        // Отрисовка сетки
         public void Draw(SpriteBatch spriteBatch)
         {
             for (int x = 0; x < GridWidth; x++)
@@ -32,7 +32,6 @@ namespace GeoGuard.Systems
                 spriteBatch.Draw(_pixel, new Rectangle(0, y * TileSize, GridWidth * TileSize, 1), _gridColor);
         }
 
-        // Получение центра клетки
         public Vector2 GetTileCenter(int x, int y) => new Vector2(x * TileSize + TileSize / 2f, y * TileSize + TileSize / 2f);
     }
 }

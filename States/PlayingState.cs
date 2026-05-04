@@ -13,8 +13,8 @@ using System.Linq;
 namespace GeoGuard.States
 {
     /// <summary>
-    /// Основное игровое состояние. Управляет всеми игровыми объектами,
-    /// обработкой ввода, боевой системой и UI.
+    /// Основное состояние игры.
+    /// Управляет игровым циклом: спавн врагов, логика башен, обработка ввода, проверка условий победы/поражения.
     /// </summary>
     public class PlayingState : GameState
     {
@@ -29,7 +29,6 @@ namespace GeoGuard.States
         private readonly List<Enemy> _enemies = new();
         private readonly List<Tower> _towers = new();
         private readonly List<Projectile> _projectiles = new();
-        private readonly List<AllyUnit> _allyUnits = new();
         private List<Vector2> _pixelPath = new List<Vector2>();
         private MouseState _prevMouse;
 
@@ -43,7 +42,7 @@ namespace GeoGuard.States
 
         public override void Enter()
         {
-            _enemies.Clear(); _towers.Clear(); _projectiles.Clear(); _allyUnits.Clear(); _upgradePanel.Hide();
+            _enemies.Clear(); _towers.Clear(); _projectiles.Clear(); _upgradePanel.Hide();
             _waveManager.InitializePath(); _pixelPath.Clear();
             foreach(var point in _waveManager.Waypoints) _pixelPath.Add(_map.GetTileCenter((int)point.X, (int)point.Y));
             _waveManager.StartNextWave();
@@ -54,55 +53,46 @@ namespace GeoGuard.States
             var mouse = Mouse.GetState();
             bool isClicked = mouse.LeftButton == ButtonState.Pressed && _prevMouse.LeftButton == ButtonState.Released;
 
-            // --- ОБРАБОТКА КЛИКОВ МЫШИ ---
             if (isClicked)
             {
+                // Обработка кликов по панели улучшений башни
                 if (_upgradePanel.IsVisible)
                 {
                     int choice = _upgradePanel.HandleClick(mouse, _economy.Gold);
                     
-                    // 1 = Улучшить урон
-                    if (choice == 1) 
+                    if (choice == 1) // Прокачать урон
                     { 
                         var tower = _upgradePanel.GetType().GetField("_selectedTower", BindingFlags.NonPublic | BindingFlags.Instance)?.GetValue(_upgradePanel) as Tower; 
                         if (tower != null && _economy.TrySpend(tower.GetDamageUpgradeCost())) tower.UpgradeDamage(); 
                     }
-                    // 2 = Улучшить скорость
-                    else if (choice == 2) 
+                    else if (choice == 2) // Прокачать скорость
                     { 
                         var tower = _upgradePanel.GetType().GetField("_selectedTower", BindingFlags.NonPublic | BindingFlags.Instance)?.GetValue(_upgradePanel) as Tower; 
                         if (tower != null && _economy.TrySpend(tower.GetSpeedUpgradeCost())) tower.UpgradeSpeed(); 
                     }
-                    // 4 = Продать башню
-                    else if (choice == 4)
+                    else if (choice == 4) // Продать башню
                     {
                         var tower = _upgradePanel.GetType().GetField("_selectedTower", BindingFlags.NonPublic | BindingFlags.Instance)?.GetValue(_upgradePanel) as Tower;
-                        if (tower != null)
-                        {
-                            _economy.AddGold(tower.GetSellPrice());
-                            _towers.Remove(tower);
-                            _upgradePanel.Hide();
-                        }
+                        if (tower != null) { _economy.AddGold(tower.GetSellPrice()); _towers.Remove(tower); _upgradePanel.Hide(); }
                     }
-                    // 3 = Закрыть панель
-                    else if (choice == 3) 
-                    { 
-                        _upgradePanel.Hide(); 
-                    }
-                    else if (choice == 0)
+                    else if (choice == 3) // Закрыть панель
+                    { _upgradePanel.Hide(); }
+                    else if (choice == 0) // Клик мимо панели
                     {
                         if (!_upgradePanel.GetPanelBounds().Contains(mouse.X, mouse.Y)) _upgradePanel.Hide();
                         else { _prevMouse = mouse; return; }
                     }
                 }
                 
-                // Выбор башни для постройки
+                // Выбор башни для постройки (клик по панели сверху)
                 var selected = _selector.HandleClick(mouse);
                 if (selected.HasValue) { _selector.SelectedType = selected.Value; if (_upgradePanel.IsVisible) _upgradePanel.Hide(); }
                 else if (_selector.SelectedType.HasValue)
                 {
-                    // Попытка построить башню
-                    int tx = mouse.X / TileMap.TileSize, ty = mouse.Y / TileMap.TileSize;
+                    // Попытка поставить выбранную башню на карту
+                    int tx = mouse.X / TileMap.TileSize; int ty = mouse.Y / TileMap.TileSize;
+                    if (ty == 0) return; // Запрет стройки в самом верхнем ряду
+
                     bool onMap = tx >= 0 && tx < TileMap.GridWidth && ty >= 0 && ty < TileMap.GridHeight;
                     bool notOnRoad = onMap && !_waveManager.RoadCells.Contains(new Point(tx, ty));
                     var targetPos = _map.GetTileCenter(tx, ty); bool isOccupied = false;
@@ -116,45 +106,24 @@ namespace GeoGuard.States
                 }
                 else
                 {
-                    // Открытие панели улучшений при клике на башню
+                    // Открытие панели улучшений при клике на существующую башню
                     Vector2 clickPos = new Vector2(mouse.X, mouse.Y);
                     foreach (var tower in _towers) if (Vector2.Distance(tower.Position, clickPos) < 30f) { _upgradePanel.Show(tower, tower.Position); break; }
                 }
             }
             _prevMouse = mouse;
 
-            // --- ИГРОВАЯ ЛОГИКА ---
-            
-            // Спавн врагов
+            // Обновление врагов
             _waveManager.Update(gt, (type, _) => _enemies.Add(new Enemy(_gd, type, _pixelPath.First(), _pixelPath)));
             foreach (var e in _enemies) e.Update(gt);
-            foreach (var ally in _allyUnits) ally.Update(gt, _enemies);
 
-            // Логика башен (стрельба и призыв)
+            // Логика башен (стрельба)
             foreach (var tower in _towers)
             {
                 tower.Update(gt);
                 if (tower.CanFire)
                 {
-                    // Призыватель создаёт союзников
-                    if (tower.Type == TowerType.Summoner)
-                    {
-                        bool maxDamage = tower.DamageLevel == 5; 
-                        bool maxSpeed  = tower.SpeedLevel == 5;  
-                        
-                        int hp = 150;
-                        int dmg = 100;
-                        float speed = 65f;
-                        bool canShoot = false;
-
-                        if (maxDamage) { dmg = 180; canShoot = false; } 
-                        if (maxSpeed)  { dmg = 100; canShoot = true;  } 
-                        
-                        _allyUnits.Add(new AllyUnit(_gd, _pixelPath.Last(), _pixelPath.AsEnumerable().Reverse().ToList(), hp, dmg, speed, canShoot));
-                        tower.Fire(); continue;
-                    }
-
-                    // Поиск цели с учётом бонусов от снайпера
+                    // Расчет бонусов от Снайпера
                     float bonusRange = 0; int bonusDamage = 0;
                     foreach (var neighbor in _towers)
                     {
@@ -171,7 +140,7 @@ namespace GeoGuard.States
                         int finalDamage = tower.Damage + bonusDamage;
                         ProjectileType pType = ProjectileType.Normal; float mult = 1f; string effect = null; float effectDur = 0f, effectDmg = 0f;
                         
-                        // Уникальные эффекты башен
+                        // Специальные эффекты башен при макс. прокачке
                         if (tower.Type == TowerType.Cannon) { if (tower.SpeedLevel >= 5) { effect = "slow"; effectDur = 2.0f; } else if (tower.DamageLevel >= 5) { pType = ProjectileType.Bounce; mult = 0.5f; } }
                         else if (tower.Type == TowerType.Mage) { if (tower.DamageLevel >= 5) { pType = ProjectileType.Poison; effect = "poison"; effectDur = 5.0f; effectDmg = 5.0f; finalDamage = 0; } else if (tower.SpeedLevel >= 5) { pType = ProjectileType.ChainLightning; mult = 0.75f; } else { effect = "burn"; effectDur = 3.0f; effectDmg = 3.0f; } }
                         
@@ -184,13 +153,13 @@ namespace GeoGuard.States
             // Обновление снарядов
             for (int i = _projectiles.Count - 1; i >= 0; i--) { _projectiles[i].Update(gt, _enemies); if (_projectiles[i].IsOffScreen()) _projectiles.RemoveAt(i); }
             
-            // Удаление мёртвых юнитов и врагов
-            _allyUnits.RemoveAll(u => u.IsDead);
+            // Удаление мертвых врагов и начисление золота
             _enemies.RemoveAll(e => { if (e.IsDead) { _economy.AddGold(15); _eventBus.Publish(new EnemyKilledEvent(15)); return true; } return false; });
 
-            // Проверка конца волны и поражения
-            if (!_waveManager.IsWaveActive && _enemies.Count == 0) _waveManager.OnWaveCleared();
-            if (_enemies.Any(e => e.HasReachedEnd)) OnStateChangeRequested?.Invoke(new GameOverState(_gd, false));
+            // Проверка условий конца игры
+            if (_waveManager.IsVictory && _enemies.Count == 0) { OnStateChangeRequested?.Invoke(new GameOverState(_gd, true)); return; }
+            if (!_waveManager.IsWaveActive && _enemies.Count == 0) { _waveManager.OnWaveCleared(); }
+            if (_enemies.Any(e => e.HasReachedEnd)) { OnStateChangeRequested?.Invoke(new GameOverState(_gd, false)); }
         }
 
         public override void Draw(GameTime gt, SpriteBatch sb)
@@ -200,41 +169,28 @@ namespace GeoGuard.States
             var pixel = pixelField?.GetValue(_selector) as Texture2D;
             if (pixel != null)
             {
-                // Отрисовка дороги
                 foreach (var cell in _waveManager.RoadCells) sb.Draw(pixel, new Rectangle(cell.X * 64, cell.Y * 64, 64, 64), Color.DarkGray * 0.6f);
-                
-                // Портал врагов (начало пути)
                 if (_pixelPath.Count > 0)
                 {
                     var portalPos = _pixelPath.First();
                     sb.Draw(pixel, new Rectangle((int)portalPos.X - 24, (int)portalPos.Y - 24, 48, 48), Color.DarkRed * 0.7f);
                     sb.Draw(pixel, new Rectangle((int)portalPos.X - 16, (int)portalPos.Y - 16, 32, 32), Color.Red * 0.5f);
                     sb.Draw(pixel, new Rectangle((int)portalPos.X - 8, (int)portalPos.Y - 8, 16, 16), Color.DarkRed * 0.9f);
-                    
-                    // Лагерь союзников (конец пути)
-                    var campPos = _pixelPath.Last();
-                    sb.Draw(pixel, new Rectangle((int)campPos.X - 28, (int)campPos.Y - 28, 56, 56), Color.DarkGreen * 0.7f);
-                    sb.Draw(pixel, new Rectangle((int)campPos.X - 20, (int)campPos.Y - 20, 40, 40), Color.Lime * 0.5f);
-                    sb.Draw(pixel, new Rectangle((int)campPos.X - 10, (int)campPos.Y - 10, 20, 20), Color.DarkGreen * 0.9f);
                 }
             }
 
-            // Отрисовка всех объектов
             var currentMouse = Mouse.GetState();
             foreach (var t in _towers) t.Draw(sb, currentMouse);
-            foreach (var ally in _allyUnits) ally.Draw(sb);
             foreach (var p in _projectiles) p.Draw(sb);
             foreach (var e in _enemies) e.Draw(sb);
             _selector.Draw(sb); 
             _upgradePanel.Draw(sb);
 
-            // Интерфейс
-            BitmapFont.DrawString(sb, $"GOLD: {_economy.Gold}", new Vector2(15, 225), Color.Gold, 1.5f);
-            BitmapFont.DrawString(sb, $"WAVE: {_waveManager.CurrentWave}", new Vector2(15, 250), Color.White, 1.5f);
-            BitmapFont.DrawString(sb, $"ALLIES: {_allyUnits.Count}", new Vector2(15, 275), Color.Cyan, 1.5f);
+            BitmapFont.DrawString(sb, $"GOLD: {_economy.Gold}", new Vector2(15, 125), Color.Gold, 2.5f);
+            BitmapFont.DrawString(sb, $"WAVE: {_waveManager.CurrentWave}", new Vector2(15, 165), Color.White, 2.5f);
         }
 
-        public override void Exit() { _eventBus.Unsubscribe<EnemyKilledEvent>(OnEnemyKilled); _enemies.Clear(); _towers.Clear(); _projectiles.Clear(); _allyUnits.Clear(); }
+        public override void Exit() { _eventBus.Unsubscribe<EnemyKilledEvent>(OnEnemyKilled); _enemies.Clear(); _towers.Clear(); _projectiles.Clear(); }
         private void OnEnemyKilled(EnemyKilledEvent e) { }
     }
 }

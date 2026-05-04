@@ -7,8 +7,8 @@ using GeoGuard.States;
 namespace GeoGuard
 {
     /// <summary>
-    /// Главный класс игры. Инициализирует графику, загружает контент,
-    /// управляет игровым циклом и сменой состояний.
+    /// Главный класс игры.
+    /// Инициализирует графику, управляет игровым циклом и переключением состояний.
     /// </summary>
     public class Game1 : Game
     {
@@ -31,10 +31,7 @@ namespace GeoGuard
             _graphics.PreferredBackBufferWidth = 1280;
             _graphics.PreferredBackBufferHeight = 720;
             _graphics.ApplyChanges();
-            
-            // Инициализация процедурного шрифта
             BitmapFont.Initialize(GraphicsDevice);
-            
             base.Initialize();
         }
 
@@ -44,7 +41,6 @@ namespace GeoGuard
             ChangeState(new MenuState(GraphicsDevice));
         }
 
-        // Смена игрового состояния
         public void ChangeState(GameState newState)
         {
             if (_currentState != null) _currentState.Exit();

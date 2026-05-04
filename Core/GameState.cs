@@ -4,12 +4,11 @@ using System;
 
 namespace GeoGuard.Core
 {
-    // Типы игровых состояний
     public enum GameStateType { Menu, Playing, Paused, GameOver, Victory }
 
     /// <summary>
-    /// Базовый класс для всех игровых состояний (меню, игра, game over).
-    /// Использует паттерн State для управления экранами.
+    /// Базовый класс для всех состояний игры (Меню, Игра, Game Over).
+    /// Реализует паттерн State Machine для удобного переключения экранов.
     /// </summary>
     public abstract class GameState
     {

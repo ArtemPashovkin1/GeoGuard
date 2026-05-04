@@ -8,12 +8,14 @@ using GeoGuard.Entities;
 namespace GeoGuard.Systems
 {
     /// <summary>
-    /// Управление волнами врагов: спавн, путь, конфигурация волн.
+    /// Менеджер Волн.
+    /// Управляет расписанием появления врагов, путем их движения и определяет победу.
     /// </summary>
     public class WaveManager
     {
         public int CurrentWave { get; private set; } = 1;
         public bool IsWaveActive { get; private set; }
+        public bool IsVictory { get; private set; } = false; // Флаг победы
         private float _spawnTimer;
         private int _enemiesToSpawn;
         private int _enemiesSpawned;
@@ -22,7 +24,7 @@ namespace GeoGuard.Systems
         public List<Vector2> Waypoints { get; private set; } = new List<Vector2>();
         public HashSet<Point> RoadCells { get; private set; } = new HashSet<Point>();
         
-        // Конфигурация волн (количество, интервал, типы врагов)
+        // Конфигурация 5 волн
         private readonly Dictionary<int, WaveConfig> _configs = new()
         {
             { 1, new WaveConfig(5, 2.0f, new[] { EnemyType.Normal }) },
@@ -35,14 +37,13 @@ namespace GeoGuard.Systems
 
         public WaveManager(EventBus eventBus) => _eventBus = eventBus;
 
-        // Инициализация пути врагов
+        // Создание пути врагов и разметка дороги
         public void InitializePath()
         {
             Waypoints.Clear(); RoadCells.Clear();
-            Waypoints.Add(new Vector2(0, 5)); Waypoints.Add(new Vector2(6, 5)); Waypoints.Add(new Vector2(6, 2));
-            Waypoints.Add(new Vector2(13, 2)); Waypoints.Add(new Vector2(13, 8)); Waypoints.Add(new Vector2(19, 8));
+            Waypoints.Add(new Vector2(0, 6)); Waypoints.Add(new Vector2(6, 6)); Waypoints.Add(new Vector2(6, 3));
+            Waypoints.Add(new Vector2(13, 3)); Waypoints.Add(new Vector2(13, 9)); Waypoints.Add(new Vector2(19, 9));
             
-            // Заполнение клеток дороги
             for (int i = 0; i < Waypoints.Count - 1; i++)
             {
                 Point start = new Point((int)Waypoints[i].X, (int)Waypoints[i].Y);
@@ -52,15 +53,13 @@ namespace GeoGuard.Systems
             }
         }
 
-        // Запуск следующей волны
         public bool StartNextWave()
         {
-            if (!_configs.ContainsKey(CurrentWave)) return false;
+            if (!_configs.ContainsKey(CurrentWave)) { IsVictory = true; return false; }
             var cfg = _configs[CurrentWave]; _enemiesToSpawn = cfg.Count; _enemiesSpawned = 0; _spawnTimer = 0; IsWaveActive = true;
             _eventBus.Publish(new WaveStartedEvent(CurrentWave)); return true;
         }
 
-        // Обновление спавна врагов
         public void Update(GameTime gameTime, Action<EnemyType, List<Vector2>> spawnCallback)
         {
             if (!IsWaveActive) return;
@@ -72,7 +71,12 @@ namespace GeoGuard.Systems
             if (_enemiesSpawned >= _enemiesToSpawn) IsWaveActive = false;
         }
 
-        // Завершение волны
-        public void OnWaveCleared() { _eventBus.Publish(new WaveCompletedEvent(CurrentWave)); CurrentWave++; StartNextWave(); }
+        // Переход к следующей волне или победа
+        public void OnWaveCleared() 
+        { 
+            _eventBus.Publish(new WaveCompletedEvent(CurrentWave)); 
+            CurrentWave++; 
+            if (CurrentWave > 5) IsVictory = true; else StartNextWave(); 
+        }
     }
 }
