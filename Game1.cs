@@ -51,7 +51,6 @@ namespace GeoGuard
 
         protected override void Update(GameTime gameTime)
         {
-            if (Keyboard.GetState().IsKeyDown(Keys.Escape)) Exit();
             _currentState?.Update(gameTime);
             base.Update(gameTime);
         }

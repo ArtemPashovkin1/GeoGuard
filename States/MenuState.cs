@@ -5,48 +5,65 @@ using GeoGuard.Core;
 
 namespace GeoGuard.States
 {
-    /// <summary>
-    /// Состояние Главного Меню.
-    /// Отрисовывает заголовок и кнопку старта.
-    /// </summary>
     public class MenuState : GameState
     {
         public override GameStateType Type => GameStateType.Menu;
         private readonly GraphicsDevice _gd;
-        private Rectangle _playButtonRect;
+        private Rectangle[] _mapButtons;
+        private MapType[] _mapTypes;
+        private MouseState _prevMouse;
 
         public MenuState(GraphicsDevice gd)
         {
             _gd = gd;
-            _playButtonRect = new Rectangle(gd.Viewport.Width / 2 - 100, gd.Viewport.Height / 2, 200, 50);
+            _mapTypes = new[] { MapType.Forest, MapType.Desert, MapType.Volcano };
+            _mapButtons = new Rectangle[3];
+            for (int i = 0; i < 3; i++) _mapButtons[i] = new Rectangle(gd.Viewport.Width / 2 - 100, gd.Viewport.Height / 2 + i * 60, 200, 45);
         }
 
-        public override void Enter() { }
+        public override void Enter() 
+        { 
+            _prevMouse = Mouse.GetState();
+        }
         
         public override void Update(GameTime gameTime)
         {
             var mouse = Mouse.GetState();
-            if (mouse.LeftButton == ButtonState.Pressed && _playButtonRect.Contains(mouse.X, mouse.Y))
-                OnStateChangeRequested?.Invoke(new PlayingState(_gd, new EventBus()));
+            bool isClicked = mouse.LeftButton == ButtonState.Pressed && _prevMouse.LeftButton == ButtonState.Released;
+            
+            if (isClicked)
+            {
+                for (int i = 0; i < 3; i++)
+                {
+                    if (_mapButtons[i].Contains(mouse.X, mouse.Y))
+                    { 
+                        OnStateChangeRequested?.Invoke(new PlayingState(_gd, new EventBus(), _mapTypes[i])); 
+                        return; 
+                    }
+                }
+            }
+            
+            _prevMouse = mouse;
         }
 
         public override void Draw(GameTime gameTime, SpriteBatch sb)
         {
-            var pixel = new Texture2D(_gd, 1, 1); pixel.SetData(new[] { Color.White });
-            sb.Draw(pixel, new Rectangle(0, 0, _gd.Viewport.Width, _gd.Viewport.Height), Color.DarkSlateBlue);
-            
-            // Заголовки
-            BitmapFont.DrawString(sb, "GEO GUARD", new Vector2(_gd.Viewport.Width / 2 - 75, 120), Color.Gold, 3f);
-            BitmapFont.DrawString(sb, "TOWER DEFENSE", new Vector2(_gd.Viewport.Width / 2 - 85, 190), Color.LightBlue, 2f);
-            
-            var mouse = Mouse.GetState(); bool isHover = _playButtonRect.Contains(mouse.X, mouse.Y);
-            sb.Draw(pixel, _playButtonRect, isHover ? Color.Green : Color.DarkGreen);
-            // Рисуем рамку кнопки
-            sb.Draw(pixel, new Rectangle(_playButtonRect.X, _playButtonRect.Y, _playButtonRect.Width, 2), Color.White);
-            sb.Draw(pixel, new Rectangle(_playButtonRect.X, _playButtonRect.Bottom - 2, _playButtonRect.Width, 2), Color.White);
-            sb.Draw(pixel, new Rectangle(_playButtonRect.X, _playButtonRect.Y, 2, _playButtonRect.Height), Color.White);
-            sb.Draw(pixel, new Rectangle(_playButtonRect.Right - 2, _playButtonRect.Y, 2, _playButtonRect.Height), Color.White);
-            BitmapFont.DrawString(sb, "START GAME", new Vector2(_playButtonRect.X + 40, _playButtonRect.Y + 18), Color.White, 2f);
+            var p = new Texture2D(_gd, 1, 1); p.SetData(new[] { Color.White });
+            sb.Draw(p, new Rectangle(0, 0, _gd.Viewport.Width, _gd.Viewport.Height), Color.DarkSlateBlue);
+            BitmapFont.DrawString(sb, "GEO GUARD", new Vector2(_gd.Viewport.Width / 2 - 75, 100), Color.Gold, 3f);
+            BitmapFont.DrawString(sb, "SELECT MAP", new Vector2(_gd.Viewport.Width / 2 - 50, 160), Color.LightBlue, 2f);
+            var mouse = Mouse.GetState();
+            string[] names = { "FOREST", "DESERT", "VOLCANO" };
+            for (int i = 0; i < 3; i++)
+            {
+                bool hover = _mapButtons[i].Contains(mouse.X, mouse.Y);
+                sb.Draw(p, _mapButtons[i], hover ? Color.Green : Color.DarkGreen);
+                sb.Draw(p, new Rectangle(_mapButtons[i].X, _mapButtons[i].Y, _mapButtons[i].Width, 2), Color.White);
+                sb.Draw(p, new Rectangle(_mapButtons[i].X, _mapButtons[i].Bottom - 2, _mapButtons[i].Width, 2), Color.White);
+                sb.Draw(p, new Rectangle(_mapButtons[i].X, _mapButtons[i].Y, 2, _mapButtons[i].Height), Color.White);
+                sb.Draw(p, new Rectangle(_mapButtons[i].Right - 2, _mapButtons[i].Y, 2, _mapButtons[i].Height), Color.White);
+                BitmapFont.DrawString(sb, names[i], new Vector2(_mapButtons[i].X + 50, _mapButtons[i].Y + 12), Color.White, 1.5f);
+            }
         }
         public override void Exit() { }
     }

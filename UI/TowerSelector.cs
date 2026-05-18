@@ -7,10 +7,6 @@ using GeoGuard.Core;
 
 namespace GeoGuard.UI
 {
-    /// <summary>
-    /// Панель выбора башен (стиль PvZ).
-    /// Расположена сверху, показывает доступные башни и их цену.
-    /// </summary>
     public class TowerSelector
     {
         public TowerType? SelectedType { get; set; }
@@ -28,7 +24,6 @@ namespace GeoGuard.UI
             _gd = gd; _economy = economy;
             _pixel = new Texture2D(gd, 1, 1); _pixel.SetData(new[] { Color.White });
 
-            // Создаем 3 слота под башни
             int slotWidth = 80; int slotHeight = 90; int spacing = 10; int startX = 10; int startY = 10;
             _slots = new Rectangle[3];
             for (int i = 0; i < 3; i++) _slots[i] = new Rectangle(startX + i * (slotWidth + spacing), startY, slotWidth, slotHeight);
@@ -47,7 +42,8 @@ namespace GeoGuard.UI
 
         public void Draw(SpriteBatch sb)
         {
-            sb.Draw(_pixel, new Rectangle(0, 0, _gd.Viewport.Width, 105), Color.Brown * 0.85f);
+            sb.Draw(_pixel, new Rectangle(0, 0, _gd.Viewport.Width, 105), Color.Brown); 
+            
             for (int i = 0; i < _slots.Length; i++)
             {
                 var r = _slots[i]; bool canAfford = _economy.CanAfford(_types[i]);

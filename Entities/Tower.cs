@@ -8,10 +8,9 @@ using GeoGuard.Systems;
 namespace GeoGuard.Entities
 {
     /// <summary>
-    /// Класс Башни.
-    /// Имеет 3 типа (Пушка, Снайпер, Маг).
-    /// Система прокачки ограничена (максимум 5-2 или 2-5).
-    /// Поддерживает продажу башни.
+    /// Класс башни игрока.
+    /// Имеет 3 типа (Пушка, Снайпер, Маг) с уникальными эффектами.
+    /// Система прокачки сбалансирована так, чтобы улучшать существующие башни было выгоднее, чем ставить новые.
     /// </summary>
     public class Tower
     {
@@ -21,9 +20,8 @@ namespace GeoGuard.Entities
         public float Range { get; private set; }
         public float FireRate { get; private set; }
         public Color Color => _color;
-        
-        public int DamageLevel { get; private set; } = 0;
-        public int SpeedLevel { get; private set; } = 0;
+        public int DamageLevel { get; private set; } = 0; // Уровень прокачки урона
+        public int SpeedLevel { get; private set; } = 0;  // Уровень прокачки скорости
         
         private float _cooldown;
         private readonly Texture2D _pixel;
@@ -33,11 +31,10 @@ namespace GeoGuard.Entities
         private readonly float _baseFireRate;
         private readonly float _baseRange;
 
-        public Tower(GraphicsDevice gd, TowerType type, Vector2 pos)
+        public Tower(GraphicsDevice gd, TowerType type, Vector2 pos, MapConfig config)
         {
             Type = type; Position = pos;
-            
-            // Инициализация характеристик для каждого типа
+            // Базовые характеристики башен
             switch (type)
             {
                 case TowerType.Cannon: _baseDamage = 20; _baseRange = 150f; _baseFireRate = 1.0f; _color = Color.Red; break;
@@ -46,11 +43,16 @@ namespace GeoGuard.Entities
                 default: _baseDamage = 15; _baseRange = 150f; _baseFireRate = 1.0f; _color = Color.Gray; break;
             }
             
-            Damage = _baseDamage; Range = _baseRange; FireRate = _baseFireRate;
+            // Применяем глобальные баффы карты (для вулкана)
+            Damage = (int)(_baseDamage * config.TowerDamageBuff);
+            Range = _baseRange * config.TowerRangeBuff;
+            FireRate = _baseFireRate / config.TowerFireRateBuff;
+
             _pixel = new Texture2D(gd, 1, 1); _pixel.SetData(new[] { Color.White });
             _rangeCircle = CreateCircleTexture(gd, (int)Range * 2, _color);
         }
 
+        // Создание текстуры круга радиуса башни
         private Texture2D CreateCircleTexture(GraphicsDevice gd, int diameter, Color color)
         {
             Texture2D tex = new Texture2D(gd, diameter, diameter); Color[] data = new Color[diameter * diameter];
@@ -69,64 +71,49 @@ namespace GeoGuard.Entities
         public bool CanFire => _cooldown >= FireRate;
         public void Fire() => _cooldown = 0;
 
-        // Ограничение прокачки: нельзя поднять обе ветки выше 2-го уровня
+        // Ограничение прокачки 5-2: нельзя поднять обе ветки выше 2-го уровня
         public bool CanUpgradeDamage => DamageLevel < 5 && (SpeedLevel < 3 || DamageLevel < 2);
-        public int GetDamageUpgradeCost() => 30 * (DamageLevel + 1);
-        
-        public void UpgradeDamage()
-        {
-            if (CanUpgradeDamage)
-            {
-                DamageLevel++;
-                Damage = Type switch { TowerType.Cannon => (int)(_baseDamage * (1 + DamageLevel * 0.3f)), TowerType.Sniper => (int)(_baseDamage * (1 + DamageLevel * 0.4f)), _ => Damage };
-            }
+        public int GetDamageUpgradeCost() => 25 * (DamageLevel + 1);
+        public void UpgradeDamage() 
+        { 
+            if (CanUpgradeDamage) 
+            { 
+                DamageLevel++; 
+                Damage = Type switch { TowerType.Cannon => (int)(_baseDamage * (1 + DamageLevel * 0.35f)), TowerType.Sniper => (int)(_baseDamage * (1 + DamageLevel * 0.45f)), _ => Damage }; 
+            } 
         }
 
         public bool CanUpgradeSpeed => SpeedLevel < 5 && (DamageLevel < 3 || SpeedLevel < 2);
-        public int GetSpeedUpgradeCost() => 40 * (SpeedLevel + 1);
-        
-        public void UpgradeSpeed()
-        {
-            if (CanUpgradeSpeed)
-            {
-                SpeedLevel++;
-                FireRate = Type switch { TowerType.Cannon => _baseFireRate / (1 + SpeedLevel * 0.2f), TowerType.Sniper => _baseFireRate / (1 + SpeedLevel * 0.15f), TowerType.Mage => _baseFireRate / (1 + SpeedLevel * 0.2f), _ => FireRate };
-            }
+        public int GetSpeedUpgradeCost() => 35 * (SpeedLevel + 1);
+        public void UpgradeSpeed() 
+        { 
+            if (CanUpgradeSpeed) 
+            { 
+                SpeedLevel++; 
+                FireRate = Type switch { TowerType.Cannon => _baseFireRate / (1 + SpeedLevel * 0.22f), TowerType.Sniper => _baseFireRate / (1 + SpeedLevel * 0.18f), TowerType.Mage => _baseFireRate / (1 + SpeedLevel * 0.22f), _ => FireRate }; 
+            } 
         }
 
-        // Расчет общей суммы, потраченной на башню (для продажи)
-        public int GetTotalSpent()
-        {
-            int baseCost = Economy.GetTowerCost(Type);
-            int damageSpent = 0; for (int i = 0; i < DamageLevel; i++) damageSpent += 30 * (i + 1);
-            int speedSpent = 0; for (int i = 0; i < SpeedLevel; i++) speedSpent += 40 * (i + 1);
-            return baseCost + damageSpent + speedSpent;
-        }
+        // Расчёт общей суммы, вложенной в башню (база + улучшения)
+        public int GetTotalSpent() { int baseCost = Economy.GetTowerCost(Type); int damageSpent = 0; for (int i = 0; i < DamageLevel; i++) damageSpent += 25 * (i + 1); int speedSpent = 0; for (int i = 0; i < SpeedLevel; i++) speedSpent += 35 * (i + 1); return baseCost + damageSpent + speedSpent; }
+        public int GetSellPrice() => (int)(GetTotalSpent() * 0.65f);
 
-        public int GetSellPrice() => (int)(GetTotalSpent() * 0.7f);
-
-        // Поиск ближайшей цели в радиусе
+        // Поиск ближайшей цели в радиусе действия
         public Enemy? FindTarget(List<Enemy> enemies, float bonusRange = 0)
         {
             Enemy? closest = null; float minDist = float.MaxValue; float effectiveRange = Range + bonusRange;
-            foreach (var e in enemies)
-            {
-                float dist = Vector2.Distance(Position, e.Position);
-                if (dist <= effectiveRange && dist < minDist) { minDist = dist; closest = e; }
-            }
+            foreach (var e in enemies) { float dist = Vector2.Distance(Position, e.Position); if (dist <= effectiveRange && dist < minDist) { minDist = dist; closest = e; } }
             return closest;
         }
 
+        // Отрисовка башни, радиуса при наведении и текущего уровня
         public void Draw(SpriteBatch sb, MouseState mouse)
         {
             Vector2 mousePos = new Vector2(mouse.X, mouse.Y);
             bool isHovered = Vector2.Distance(Position, mousePos) < 30f;
             if (isHovered) sb.Draw(_rangeCircle, Position, null, Color.White, 0f, new Vector2(_rangeCircle.Width / 2f), 1f, SpriteEffects.None, 0f);
-            
             int size = Type == TowerType.Sniper ? 36 : 32;
             sb.Draw(_pixel, new Rectangle((int)(Position.X - size/2), (int)(Position.Y - size/2), size, size), _color);
-
-            // Рисуем текущий уровень над башней
             string levelText = $"{DamageLevel}-{SpeedLevel}";
             BitmapFont.DrawString(sb, levelText, new Vector2(Position.X - 15, Position.Y - size / 2 - 10), Color.White, 1.2f);
         }
