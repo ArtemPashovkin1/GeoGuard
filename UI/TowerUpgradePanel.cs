@@ -6,10 +6,7 @@ using GeoGuard.Core;
 
 namespace GeoGuard.UI
 {
-    /// <summary>
-    /// Панель улучшений.
-    /// Появляется при клике на башню. Позволяет улучшать урон/скорость или продать башню.
-    /// </summary>
+    // Панель прокачки башни (появляется при клике на башню)
     public class TowerUpgradePanel
     {
         public bool IsVisible { get; private set; }
@@ -23,10 +20,24 @@ namespace GeoGuard.UI
             _gd = gd; _pixel = new Texture2D(gd, 1, 1); _pixel.SetData(new[] { Color.White }); 
         }
 
+        // Показ панели: позиция зависит от положения башни (слева/справа от неё)
         public void Show(Tower tower, Vector2 position)
         {
             _selectedTower = tower; IsVisible = true;
-            int x = (int)position.X + 40, y = (int)position.Y - 60;
+            
+            int x = (int)position.X;
+            int y = (int)position.Y - 60;
+            
+            // Панель появляется слева, если башня справа, и наоборот
+            if (position.X > _gd.Viewport.Width / 2)
+            {
+                x = (int)position.X - 160;
+            }
+            else
+            {
+                x = (int)position.X + 40;
+            }
+            
             _damageBtnRect = new Rectangle(x, y, 120, 45);
             _speedBtnRect = new Rectangle(x, y + 50, 120, 45);
             _sellBtnRect = new Rectangle(x, y + 100, 120, 45);
@@ -36,6 +47,7 @@ namespace GeoGuard.UI
         public void Hide() { IsVisible = false; _selectedTower = null; }
         public Rectangle GetPanelBounds() { if (!IsVisible) return Rectangle.Empty; return new Rectangle(_damageBtnRect.X - 5, _damageBtnRect.Y - 5, 130, 200); }
 
+        // Обработка кликов: 1=урон, 2=скорость, 3=закрыть, 4=продать
         public int HandleClick(MouseState mouse, int gold)
         {
             if (!IsVisible || _selectedTower == null) return 0;

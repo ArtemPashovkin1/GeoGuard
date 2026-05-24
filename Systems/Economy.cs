@@ -14,6 +14,7 @@ namespace GeoGuard.Systems
         public int Gold { get; private set; } = 250; // Стартовое золото
         public int IncomePerKill { get; set; } = 15; // Награда за убийство врага
 
+        // Cannon: 65g (средний урон), Sniper: 120g (высокий урон, большая дальность), Mage: 85g (эффекты)
         public static int GetTowerCost(TowerType type) => type switch
         {
             TowerType.Cannon => 65,

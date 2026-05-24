@@ -7,7 +7,7 @@ namespace GeoGuard.Core
     public enum GameStateType { Menu, Playing, Paused, GameOver, Victory }
 
     /// <summary>
-    /// Базовый класс для всех состояний игры (Меню, Игра, Game Over).
+    /// Базовый класс для всех состояний игры (Меню, Игра, Окончпние игры).
     /// Реализует паттерн State Machine для удобного переключения экранов.
     /// </summary>
     public abstract class GameState

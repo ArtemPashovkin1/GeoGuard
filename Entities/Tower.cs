@@ -7,11 +7,7 @@ using GeoGuard.Systems;
 
 namespace GeoGuard.Entities
 {
-    /// <summary>
-    /// Класс башни игрока.
-    /// Имеет 3 типа (Пушка, Снайпер, Маг) с уникальными эффектами.
-    /// Система прокачки сбалансирована так, чтобы улучшать существующие башни было выгоднее, чем ставить новые.
-    /// </summary>
+    // Класс башни: три типа (Пушка, Снайпер, Маг) с системой прокачки
     public class Tower
     {
         public TowerType Type { get; private set; }
@@ -20,17 +16,18 @@ namespace GeoGuard.Entities
         public float Range { get; private set; }
         public float FireRate { get; private set; }
         public Color Color => _color;
-        public int DamageLevel { get; private set; } = 0; // Уровень прокачки урона
-        public int SpeedLevel { get; private set; } = 0;  // Уровень прокачки скорости
+        public int DamageLevel { get; private set; } = 0; // Верхняя ветка прокачки (+урон)
+        public int SpeedLevel { get; private set; } = 0;  // Нижняя ветка прокачки (+скорострельность)
         
         private float _cooldown;
         private readonly Texture2D _pixel;
-        private readonly Texture2D _rangeCircle;
+        private readonly Texture2D _rangeCircle; // Визуальный радиус атаки
         private readonly Color _color;
         private readonly int _baseDamage;
         private readonly float _baseFireRate;
         private readonly float _baseRange;
 
+        // Конструктор: применяет баффы карты (для вулкана)
         public Tower(GraphicsDevice gd, TowerType type, Vector2 pos, MapConfig config)
         {
             Type = type; Position = pos;
@@ -39,11 +36,10 @@ namespace GeoGuard.Entities
             {
                 case TowerType.Cannon: _baseDamage = 20; _baseRange = 150f; _baseFireRate = 1.0f; _color = Color.Red; break;
                 case TowerType.Sniper: _baseDamage = 50; _baseRange = 300f; _baseFireRate = 2.0f; _color = Color.DarkBlue; break;
-                case TowerType.Mage: _baseDamage = 15; _baseRange = 180f; _baseFireRate = 0.8f; _color = Color.Purple; break;
+                case TowerType.Mage: _baseDamage = 10; _baseRange = 180f; _baseFireRate = 1.5f; _color = Color.Purple; break;
                 default: _baseDamage = 15; _baseRange = 150f; _baseFireRate = 1.0f; _color = Color.Gray; break;
             }
-            
-            // Применяем глобальные баффы карты (для вулкана)
+            // Применяем глобальные модификаторы карты
             Damage = (int)(_baseDamage * config.TowerDamageBuff);
             Range = _baseRange * config.TowerRangeBuff;
             FireRate = _baseFireRate / config.TowerFireRateBuff;
@@ -52,7 +48,7 @@ namespace GeoGuard.Entities
             _rangeCircle = CreateCircleTexture(gd, (int)Range * 2, _color);
         }
 
-        // Создание текстуры круга радиуса башни
+        // Создание текстуры круга радиуса атаки (для визуализации)
         private Texture2D CreateCircleTexture(GraphicsDevice gd, int diameter, Color color)
         {
             Texture2D tex = new Texture2D(gd, diameter, diameter); Color[] data = new Color[diameter * diameter];
@@ -79,7 +75,12 @@ namespace GeoGuard.Entities
             if (CanUpgradeDamage) 
             { 
                 DamageLevel++; 
-                Damage = Type switch { TowerType.Cannon => (int)(_baseDamage * (1 + DamageLevel * 0.35f)), TowerType.Sniper => (int)(_baseDamage * (1 + DamageLevel * 0.45f)), _ => Damage }; 
+                Damage = Type switch { 
+                    TowerType.Cannon => (int)(_baseDamage * (1 + DamageLevel * 0.35f)), 
+                    TowerType.Sniper => (int)(_baseDamage * (1 + DamageLevel * 0.45f)), 
+                    TowerType.Mage => (int)(_baseDamage * (1 + DamageLevel * 0.5f)), 
+                    _ => Damage 
+                }; 
             } 
         }
 
@@ -90,19 +91,35 @@ namespace GeoGuard.Entities
             if (CanUpgradeSpeed) 
             { 
                 SpeedLevel++; 
-                FireRate = Type switch { TowerType.Cannon => _baseFireRate / (1 + SpeedLevel * 0.22f), TowerType.Sniper => _baseFireRate / (1 + SpeedLevel * 0.18f), TowerType.Mage => _baseFireRate / (1 + SpeedLevel * 0.22f), _ => FireRate }; 
+                FireRate = Type switch { 
+                    TowerType.Cannon => _baseFireRate / (1 + SpeedLevel * 0.22f), 
+                    TowerType.Sniper => _baseFireRate / (1 + SpeedLevel * 0.18f), 
+                    TowerType.Mage => _baseFireRate / (1 + SpeedLevel * 0.25f), 
+                    _ => FireRate 
+                }; 
             } 
         }
 
-        // Расчёт общей суммы, вложенной в башню (база + улучшения)
-        public int GetTotalSpent() { int baseCost = Economy.GetTowerCost(Type); int damageSpent = 0; for (int i = 0; i < DamageLevel; i++) damageSpent += 25 * (i + 1); int speedSpent = 0; for (int i = 0; i < SpeedLevel; i++) speedSpent += 35 * (i + 1); return baseCost + damageSpent + speedSpent; }
+        // Расчёт общей суммы, вложенной в башню (для продажи)
+        public int GetTotalSpent() 
+        { 
+            int baseCost = Economy.GetTowerCost(Type); 
+            int damageSpent = 0; for (int i = 0; i < DamageLevel; i++) damageSpent += 25 * (i + 1); 
+            int speedSpent = 0; for (int i = 0; i < SpeedLevel; i++) speedSpent += 35 * (i + 1); 
+            return baseCost + damageSpent + speedSpent; 
+        }
+        // Продажа возвращает 65% от вложенного
         public int GetSellPrice() => (int)(GetTotalSpent() * 0.65f);
 
         // Поиск ближайшей цели в радиусе действия
         public Enemy? FindTarget(List<Enemy> enemies, float bonusRange = 0)
         {
             Enemy? closest = null; float minDist = float.MaxValue; float effectiveRange = Range + bonusRange;
-            foreach (var e in enemies) { float dist = Vector2.Distance(Position, e.Position); if (dist <= effectiveRange && dist < minDist) { minDist = dist; closest = e; } }
+            foreach (var e in enemies) 
+            { 
+                float dist = Vector2.Distance(Position, e.Position); 
+                if (dist <= effectiveRange && dist < minDist) { minDist = dist; closest = e; } 
+            }
             return closest;
         }
 

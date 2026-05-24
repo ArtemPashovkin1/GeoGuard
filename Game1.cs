@@ -16,6 +16,7 @@ namespace GeoGuard
         private SpriteBatch _spriteBatch;
         private GameState _currentState;
         private const int TargetFPS = 60;
+        private bool _isFullScreen = false;
 
         public Game1()
         {
@@ -41,6 +42,7 @@ namespace GeoGuard
             ChangeState(new MenuState(GraphicsDevice));
         }
 
+        // Переключение между состояниями (меню → игра → геймовер)
         public void ChangeState(GameState newState)
         {
             if (_currentState != null) _currentState.Exit();
@@ -51,6 +53,14 @@ namespace GeoGuard
 
         protected override void Update(GameTime gameTime)
         {
+            // Полноэкранный режим по нажатию F11
+            if (Keyboard.GetState().IsKeyDown(Keys.F11))
+            {
+                _isFullScreen = !_isFullScreen;
+                _graphics.ToggleFullScreen();
+                _graphics.ApplyChanges();
+            }
+            
             _currentState?.Update(gameTime);
             base.Update(gameTime);
         }

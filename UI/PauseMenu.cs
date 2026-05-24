@@ -22,6 +22,7 @@ namespace GeoGuard.UI
             _menuRect = new Rectangle(gd.Viewport.Width / 2 - 100, gd.Viewport.Height / 2 + 20, 200, 50);
         }
 
+        // 1 = продолжить, 2 = в главное меню, 0 = мимо
         public int HandleClick(MouseState mouse)
         {
             if (!IsVisible) return 0;
@@ -48,6 +49,7 @@ namespace GeoGuard.UI
         {
             bool hover = rect.Contains(mouse.X, mouse.Y);
             sb.Draw(_pixel, rect, hover ? Color.DarkSlateBlue : Color.SlateGray);
+            // Рамка кнопки
             sb.Draw(_pixel, new Rectangle(rect.X, rect.Y, rect.Width, 2), Color.White);
             sb.Draw(_pixel, new Rectangle(rect.X, rect.Bottom - 2, rect.Width, 2), Color.White);
             sb.Draw(_pixel, new Rectangle(rect.X, rect.Y, 2, rect.Height), Color.White);
