@@ -19,4 +19,3 @@ GeoGuard - это 2D Tower Defense, разработанная на языке C
 **Язык:** C# (.NET 8)  
 **Фреймворк:** MonoGame 3.8.1  
 **Паттерны:** State, Observer, Object Pooling  
-**Алгоритмы:** Spatial Hashing, Predictive Targeting
