@@ -1,6 +1,6 @@
 # GeoGuard
 
-GeoGuard — это 2D Tower Defense, разработанная на языке C# с использованием фреймворка MonoGame (.NET 8).
+GeoGuard - это 2D Tower Defense, разработанная на языке C# с использованием фреймворка MonoGame (.NET 8).
 
 ## Описание игры
 
@@ -20,8 +20,3 @@ GeoGuard — это 2D Tower Defense, разработанная на языке
 **Фреймворк:** MonoGame 3.8.1  
 **Паттерны:** State, Observer, Object Pooling  
 **Алгоритмы:** Spatial Hashing, Predictive Targeting
-
-## 🚀 Запуск
-
-```bash
-dotnet run
